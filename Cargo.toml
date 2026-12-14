@@ -7,7 +7,7 @@ description = "Hard USD caps for AI agents that fail closed: an unknown model, a
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/Mattbusel/llm-budget"
-homepage = "https://tensorust.com/open-source/"
+homepage = "https://budget.tensorust.com/?channel=llm-budget-crate&utm_source=llm-budget-crate"
 documentation = "https://docs.rs/llm-budget"
 keywords = ["llm", "budget", "cost", "agents", "openai"]
 categories = ["development-tools", "asynchronous", "concurrency", "command-line-utilities"]
