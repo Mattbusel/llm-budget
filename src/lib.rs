@@ -27,6 +27,12 @@
 //! - **Models with no price**: [`UnpricedPolicy`] picks a [`PriceAction`]
 //!   for each [`PriceStatus`] (`Unpriced`, `Missing`, `NoCatalog`).
 //! - **Fleets**: [`FleetAllocator`] splits one total into per-agent caps.
+//! - **One cap across processes, machines and teams** (feature `pro`):
+//!   `pro::Ledger` leases slices of a hosted, shared budget
+//!   ([llm-budget Pro](https://budget.tensorust.com)) before the call, reserved
+//!   against every capped scope above it (`"*"`, a team, a project, a key), and
+//!   settles what was spent. Threshold and forecast alerts, month-end forecasts
+//!   and spend by model. Provider calls never pass through it.
 //! - **Prices**: [`PriceTable`]: the [llm-prices](https://docs.rs/llm-prices)
 //!   crate (dated, source-cited, long-context tiers) over a LiteLLM snapshot
 //!   for other providers, with your own prices or a hook on top; and [`Usage`]
@@ -82,6 +88,9 @@ pub mod openai;
 #[cfg_attr(docsrs, doc(cfg(feature = "store")))]
 pub mod persistence;
 pub mod pricing;
+#[cfg(feature = "pro")]
+#[cfg_attr(docsrs, doc(cfg(feature = "pro")))]
+pub mod pro;
 #[cfg(feature = "ratelimit")]
 #[cfg_attr(docsrs, doc(cfg(feature = "ratelimit")))]
 pub mod ratelimit;

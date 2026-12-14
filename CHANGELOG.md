@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.11.0] - 2026-12-14
+
+### Added
+- Feature `pro`: `pro::Ledger`, a client for [llm-budget Pro](https://budget.tensorust.com), the hosted ledger that gives every process, machine and team one shared cap. `Ledger::lease(scope, usd)` reserves a slice against every capped scope above `scope` at once (so parallel processes are never admitted for more than a cap has left), `Lease::budget()` turns it into an ordinary `AgentBudget` capped at the grant, and `Lease::settle(&budget)` books what was spent and returns the rest. An unsettled lease is booked in full when it expires (fail closed). `Ledger::record` books spend that had no lease; `Ledger::set_caps` sets monthly caps, alert thresholds and webhooks; `Ledger::usage` returns spend, outstanding leases, month-end forecasts, days to cap and spend by model. Errors are `pro::ProError` (`Exhausted` names the cap that refused). Requests go only to the ledger: prompts and provider keys never leave your process. Keys: https://budget.tensorust.com/#pricing. Everything else in the crate is unchanged and stays free.
+- Example `pro_ledger`.
+
 ## [0.10.0] - 2026-11-19
 
 **Fail closed by default.** A budget that guesses a price is not a cap. Cost trackers keep shipping the same three guesses: an unknown model priced at $0 or a placeholder (in PraisonAI every newer model was billed at a $1/$3 default, under a fifth of a real gpt-5.5 call, so `max_budget=1.0` let about $3.42 through; PraisonAI #6433), cached tokens billed as plain input (6x off on a cached workload in our own rust-genai example; rust-genai #393), and a price table pasted into code that nobody updates (microsoft/conductor #645: 12 wrong rows). From 0.10 llm-budget refuses each of these instead of guessing, and every way out is explicit and warns on every call it lets through.

@@ -1,6 +1,6 @@
 [package]
 name = "llm-budget"
-version = "0.10.0"
+version = "0.11.0"
 edition = "2021"
 rust-version = "1.85"
 description = "Hard USD caps for AI agents that fail closed: an unknown model, an unpriced cache token or a stale price refuses the call instead of guessing. Reserve before the call, per-agent and fleet caps, child scopes for sub-agents, and `llm-budget audit` to show what a soft limit let through."
@@ -43,6 +43,10 @@ metrics-layer = ["metrics", "dep:metrics-util"]
 ## over the cap before they are sent, and settles the provider's reported usage. Includes a
 ## ready-made estimator and usage reader for OpenAI-compatible `http` requests.
 tower = ["dep:tower", "dep:http", "dep:bytes"]
+## `pro::Ledger`: one cap shared by every process, machine and team, through the hosted
+## llm-budget Pro ledger (https://budget.tensorust.com). Leases are reserved against every
+## capped scope before the call; threshold and forecast alerts; spend by model.
+pro = ["dep:ureq"]
 ## JSON Schema for the serialized types (schemars).
 schemars = ["dep:schemars"]
 ## `openai` module and `From<&CompletionUsage>` for async-openai users: settle
@@ -70,6 +74,8 @@ llm-prices = "1.8"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "2"
+# hosted ledger client (feature "pro")
+ureq = { version = "3", optional = true }
 # exact token counts (feature "tokens")
 tiktoken-rs = { version = "0.12.1", optional = true }
 # rate limits (feature "ratelimit")
@@ -137,6 +143,11 @@ required-features = ["store"]
 
 [[example]]
 name = "record_usage"
+
+# Needs LLM_BUDGET_PRO_KEY: cargo run --example pro_ledger --features pro
+[[example]]
+name = "pro_ledger"
+required-features = ["pro"]
 
 # Runs offline: the responses are canned JSON. cargo run --example async_openai_budget --features async-openai
 [[example]]
