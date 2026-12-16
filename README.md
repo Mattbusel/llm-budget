@@ -1,16 +1,35 @@
-# llm-budget: AI agents have loop limits, not spending limits
+# llm-budget: Agents have loop limits. Give them spending limits.
 
 [![crates.io](https://img.shields.io/crates/v/llm-budget.svg)](https://crates.io/crates/llm-budget)
 [![docs.rs](https://img.shields.io/docsrs/llm-budget)](https://docs.rs/llm-budget)
 [![CI](https://github.com/Mattbusel/llm-budget/actions/workflows/ci.yml/badge.svg)](https://github.com/Mattbusel/llm-budget/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Mattbusel/llm-budget/blob/main/LICENSE)
 
-Almost no agent framework ships a hard dollar cap. They cap loops and iterations, and their guardrails cover prompt injection, PII and toxicity, not money ([AutoAgents #320](https://github.com/liquidos-ai/AutoAgents/pull/320), [langchain-rust #405](https://github.com/Abraxas-365/langchain-rust/pull/405)). Where a cap exists it trusts a price table: in a 9.3K-star framework every newer model fell back to a $1/$3 default, so the budget saw less than a fifth of what a gpt-5.5 call really cost ([PraisonAI #6433](https://github.com/MervinPraison/PraisonAI/pull/6433)). llm-budget prices each call from a dated, source-cited table, reserves the worst case in dollars before the call, and refuses the call that would not fit, or that it cannot price.
+**A budget checked after the call *is a receipt.*** Agent frameworks cap loops and iterations; their guardrails cover prompt injection and toxicity, not money. llm-budget prices each call from a dated, source-cited table, reserves the worst case in dollars before the call, and refuses the call that would not fit, or that it cannot price. Fail closed, on purpose.
 
-- Refuses a call that would go over the cap.
-- Caps a whole fleet of agents.
-- Stops every agent with one kill switch.
-- Steps down to a cheaper model when money runs low.
+| **752** | **Fail-closed** | **agentai** | **0** |
+|---|---|---|---|
+| [crates.io downloads](https://crates.io/crates/llm-budget) | [unknown, uncached or stale prices refuse the call](https://github.com/Mattbusel/llm-budget) | [an independent agent crate builds on it](https://crates.io/crates/agentai) | [calls it cannot price are let through by default](https://github.com/Mattbusel/llm-budget) |
+
+```sh
+cargo add llm-budget
+```
+
+Refuses over-cap calls · caps a whole fleet · one kill switch · steps down to a cheaper model when money runs low
+
+**Already done.**
+
+- **It found the framework that saw a fifth of its spend.** In a 9,300-star framework every newer model fell back to a $1/$3 default. [Merged fix.](https://github.com/MervinPraison/PraisonAI/pull/6433)
+- **Fail closed.** Unknown model, missing cache price, a price older than 90 days: refused unless you opt out loudly.
+- **One kill switch.** Cap a whole fleet of agents and stop every one of them at once; step down to a cheaper model when money runs low.
+
+**Where this goes.**
+
+- **Agents with wallets need budgets.** Built so an autonomous agent can never spend money it was not given.
+
+> **llm-budget Pro:** A shared ledger that enforces one cap across every process, machine and teammate, with leases, settlement and usage reports, over HTTP and MCP. [Get llm-budget Pro](https://budget.tensorust.com)
+
+Project site: https://mattbusel.github.io/llm-budget/
 
 ## Fail closed, on purpose
 
