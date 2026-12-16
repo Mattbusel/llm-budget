@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Docs: new project site at https://mattbusel.github.io/llm-budget/ ("Agents have loop limits. Give them spending limits."), with install box, linked proof numbers and structured data; new social preview card.
+
 ## [0.11.0] - 2026-12-14
 
 ### Added
