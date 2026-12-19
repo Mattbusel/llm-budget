@@ -30,7 +30,7 @@
 //! crashed process) is booked at its full amount when it expires, so lost
 //! processes cannot leak spend past a cap.
 //!
-//! Keys and plans: <https://budget.tensorust.com/#pricing>.
+//! Keys and plans: <https://budget.tensorust.com/api/checkout?product=budget&plan=free&channel=crate>.
 
 use crate::{AgentBudget, BudgetError};
 use serde_json::{json, Value};
@@ -41,7 +41,7 @@ pub const DEFAULT_URL: &str = "https://budget.tensorust.com";
 /// Environment variable read by [`Ledger::from_env`].
 pub const KEY_ENV: &str = "LLM_BUDGET_PRO_KEY";
 /// Where keys come from.
-pub const PRICING_URL: &str = "https://budget.tensorust.com/#pricing";
+pub const PRICING_URL: &str = "https://budget.tensorust.com/api/checkout?product=budget&plan=free&channel=crate";
 
 /// Errors from the hosted ledger.
 #[derive(Debug, thiserror::Error)]
