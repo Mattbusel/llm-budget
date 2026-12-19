@@ -113,4 +113,10 @@ llm-budget shared settle <lease-id> 0.12
 llm-budget shared usage
 ```
 
+### Explain a change in monthly spending
+
+The local audit works without a subscription. The shared ledger's `usage` report gives current totals. To see which scopes and models moved the bill, the GitHub source CLI adds `llm-budget shared variance YYYY-MM` with the `pro` feature. Choose a closed UTC month for a full comparison or omit the date for month-to-date versus the entire previous month. Check `ledger_present` before interpreting a drop as savings.
+
+[View the variance report](https://budget.tensorust.com/#variance) with your existing Pro or Team key or [get Pro for $29/month](https://budget.tensorust.com/api/checkout?product=budget&plan=pro&channel=crate&context=variance).
+
 The new `Ledger::reserve` refuses an uncapped scope and any partial grant. Use the returned lease ID to settle from the worker that actually incurred spend. Never settle a reservation as zero unless you know the provider incurred no charge.

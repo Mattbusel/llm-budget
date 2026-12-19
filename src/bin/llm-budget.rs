@@ -15,6 +15,7 @@ USAGE:
     llm-budget shared reserve <scope> <USD> [ttl-seconds]
     llm-budget shared settle <lease-id> <spent-USD> [model]
     llm-budget shared usage
+    llm-budget shared variance [YYYY-MM] (Pro or Team)
 
 Shared commands require feature pro and LLM_BUDGET_PRO_KEY. They reserve
 against the same configured cap across independent workers. Reserve before
@@ -161,6 +162,9 @@ fn run_shared(args: &[String]) -> Result<ExitCode, String> {
                 .settle_reservation(id, amount(usd)?, rest.first().map(String::as_str))
                 .map_err(|e| e.to_string())?;
             json!({"spent_usd": settled.spent_usd, "returned_usd": settled.returned_usd, "overrun_usd": settled.overrun_usd})
+        }
+        [command, rest @ ..] if command == "variance" && rest.len() <= 1 => {
+            ledger.variance(rest.first().map(String::as_str)).map_err(|e| e.to_string())?
         }
         [command] if command == "usage" => ledger.usage().map_err(|e| e.to_string())?,
         _ => return Err("unknown shared command or arguments".into()),

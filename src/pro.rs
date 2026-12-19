@@ -251,16 +251,20 @@ impl Ledger {
 
     /// Inspect remaining shared capacity without reserving any money.
     pub fn check(&self, scope: &str) -> Result<Value, ProError> {
+        self.ok("GET", &format!("/api/budget/check?scope={}", Self::encode_query(scope)), None)
+    }
+
+    fn encode_query(value: &str) -> String {
         let mut encoded = String::new();
         use std::fmt::Write as _;
-        for b in scope.bytes() {
+        for b in value.bytes() {
             if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
                 encoded.push(char::from(b));
             } else {
                 let _ = write!(encoded, "%{b:02X}");
             }
         }
-        self.ok("GET", &format!("/api/budget/check?scope={encoded}"), None)
+        encoded
     }
 
     /// Settle a reservation by its ID, e.g. from a separate process or CI stage.
@@ -302,6 +306,20 @@ impl Ledger {
     /// Transport and HTTP errors (403 when the plan's scope or webhook limit is reached).
     pub fn set_caps(&self, config: &Value) -> Result<Value, ProError> {
         self.ok("PUT", "/api/budget/config", Some(config))
+    }
+
+    /// Compare a UTC month (YYYY-MM, current when omitted) with the preceding
+    /// month, ranked by changes in scope, model and tag spend. Requires Pro or Team.
+    ///
+    /// # Errors
+    /// Transport and HTTP errors, including unavailable plans or invalid months.
+    pub fn variance(&self, month: Option<&str>) -> Result<Value, ProError> {
+        let mut path = String::from("/api/budget/usage?view=variance");
+        if let Some(value) = month {
+            path.push_str("&month=");
+            path.push_str(&Self::encode_query(value));
+        }
+        self.ok("GET", &path, None)
     }
 
     /// This month's caps, spend, outstanding leases, month-end forecasts, days to
