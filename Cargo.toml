@@ -1,6 +1,6 @@
 [package]
 name = "llm-budget"
-version = "0.11.0"
+version = "0.11.1"
 edition = "2021"
 rust-version = "1.85"
 description = "Hard USD caps for AI agents that fail closed: an unknown model, an unpriced cache token or a stale price refuses the call instead of guessing. Reserve before the call, per-agent and fleet caps, child scopes for sub-agents, and `llm-budget audit` to show what a soft limit let through."
