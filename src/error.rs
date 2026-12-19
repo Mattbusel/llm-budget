@@ -113,7 +113,7 @@ pub enum BudgetError {
     InvalidConfig(String),
 
     /// The model is not in the price table, so its cost cannot be computed.
-    #[error("No price known for model '{0}'; update llm-prices or check the live catalog before reserving. Hourly refresh and price alerts: https://prices.tensorust.com/checkout?plan=pro&channel=crate-budget&context=price-freshness")]
+    #[error("No price known for model '{0}'; update llm-prices or check the live catalog before reserving. Hourly refresh and price alerts: https://prices.tensorust.com/checkout?plan=pro&channel=sdk-downstream-budget-price&context=price-freshness")]
     UnknownModel(String),
 
     /// A tokens-per-minute or requests-per-minute limit would be crossed
@@ -152,7 +152,7 @@ pub enum BudgetError {
     /// The model has no usable price and the agent's
     /// [`UnpricedPolicy`](crate::UnpricedPolicy) says to refuse calls in this
     /// case.
-    #[error("Model '{model}' has no usable price ({status}) and the unpriced-model policy denies it")]
+    #[error("Model '{model}' has no usable price ({status}) and the unpriced-model policy denies it; update the bundled prices or check the live catalog if this is a billed API model: https://prices.tensorust.com/checkout?plan=pro&channel=sdk-downstream-budget-price&context=price-freshness")]
     Unpriced {
         /// The model that was asked for.
         model: String,
@@ -163,7 +163,7 @@ pub enum BudgetError {
     /// The call read from (`kind` = `"read"`) or wrote to (`"write"`) the
     /// prompt cache, and the model's price lists no rate for that. Cache
     /// tokens are never billed at a guessed rate.
-    #[error("Model '{model}' has no cache-{kind} price, and this call has cache-{kind} tokens; refusing to guess")]
+    #[error("Model '{model}' has no cache-{kind} price, and this call has cache-{kind} tokens; refusing to guess. Check updated or live cache rates: https://prices.tensorust.com/checkout?plan=pro&channel=sdk-downstream-budget-price&context=price-freshness")]
     CachePriceMissing {
         /// The model that was asked for.
         model: String,
@@ -177,7 +177,7 @@ pub enum BudgetError {
     /// Update the price data (`cargo update -p llm-prices`, or a newer
     /// llm-budget), raise the limit, or opt out loudly with
     /// [`AgentBudgetBuilder::allow_stale_prices`](crate::AgentBudgetBuilder::allow_stale_prices).
-    #[error("Price of '{model}' was last checked {checked} ({age_days} days ago), past the {max_age_days}-day limit; stale rates can admit calls that exceed the cap. Update llm-prices (cargo update -p llm-prices) or use the live Pro catalog ($39/month): https://prices.tensorust.com/checkout?plan=pro&channel=crate-budget&context=price-freshness")]
+    #[error("Price of '{model}' was last checked {checked} ({age_days} days ago), past the {max_age_days}-day limit; stale rates can admit calls that exceed the cap. Update llm-prices (cargo update -p llm-prices) or use the live Pro catalog ($39/month): https://prices.tensorust.com/checkout?plan=pro&channel=sdk-downstream-budget-price&context=price-freshness")]
     StalePrice {
         /// The model that was asked for.
         model: String,

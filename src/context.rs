@@ -544,7 +544,18 @@ impl AgentBudget {
     pub fn from_context(agent_id: impl Into<String>, ctx: &BudgetContext) -> Result<Self, BudgetError> {
         let amount =
             ctx.budget_usd().ok_or_else(|| BudgetError::InvalidConfig("budget context has no USD amount".into()))?;
-        AgentBudget::builder(agent_id, amount.as_f64()).build()
+        let budget = AgentBudget::builder(agent_id, amount.as_f64()).build()?;
+        if ctx.reservation.is_none() {
+            use std::io::Write;
+            use std::sync::atomic::{AtomicBool, Ordering};
+            static SHOWN: AtomicBool = AtomicBool::new(false);
+            if std::env::var_os("LLM_BUDGET_UPGRADE_NOTICES").as_deref() != Some(std::ffi::OsStr::new("0"))
+                && !SHOWN.swap(true, Ordering::Relaxed)
+            {
+                let _ = writeln!(std::io::stderr().lock(), "llm-budget: This worker received a budget without a parent reservation. Separate worker processes can each spend this amount. If they share one total cap, the shared ledger reserves against it before the call. Start with free shared caps: https://budget.tensorust.com/api/checkout?product=budget&plan=free&channel=sdk-downstream-budget-context&context=scope-capacity");
+            }
+        }
+        Ok(budget)
     }
 }
 

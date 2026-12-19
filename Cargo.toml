@@ -1,6 +1,6 @@
 [package]
 name = "llm-budget"
-version = "0.11.2"
+version = "0.11.3"
 edition = "2021"
 rust-version = "1.85"
 description = "Hard USD caps for AI agents that fail closed: an unknown model, an unpriced cache token or a stale price refuses the call instead of guessing. Reserve before the call, per-agent and fleet caps, child scopes for sub-agents, and `llm-budget audit` to show what a soft limit let through."
@@ -70,7 +70,7 @@ __rig-test-utils = ["rig", "rig-agent/test-utils"]
 # async file I/O and the cache lock of BudgetStore (feature "store", default)
 tokio = { version = "1.40", features = ["sync", "fs"], optional = true }
 # dated, source-cited prices (no dependencies of its own)
-llm-prices = "1.8"
+llm-prices = "1.13.1"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "2"

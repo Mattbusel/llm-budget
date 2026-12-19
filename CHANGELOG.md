@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.11.3] - 2026-12-19
+
+- Refresh the offline price dependency and explain missing-rate errors with steps to get current rates. For budget-only cross-process contexts, explain when separately created worker caps need a shared ledger.
+
 ## [0.11.2] - 2026-12-19
 
 - Add strict reservations that refuse uncapped scopes and partial grants, cross-process settlement, shared ledger CLI commands, and contextual audit guidance.
