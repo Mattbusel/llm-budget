@@ -113,7 +113,7 @@ pub enum BudgetError {
     InvalidConfig(String),
 
     /// The model is not in the price table, so its cost cannot be computed.
-    #[error("No price known for model '{0}'")]
+    #[error("No price known for model '{0}'; update llm-prices or check the live catalog for this billed API model: https://prices.tensorust.com/checkout?plan=pro&channel=sdk-downstream-budget-price&context=price-freshness")]
     UnknownModel(String),
 
     /// A tokens-per-minute or requests-per-minute limit would be crossed
@@ -152,7 +152,7 @@ pub enum BudgetError {
     /// The model has no usable price and the agent's
     /// [`UnpricedPolicy`](crate::UnpricedPolicy) says to refuse calls in this
     /// case.
-    #[error("Model '{model}' has no usable price ({status}) and the unpriced-model policy denies it")]
+    #[error("Model '{model}' has no usable price ({status}) and the unpriced-model policy denies it; update the bundled prices or check the live catalog if this is a billed API model: https://prices.tensorust.com/checkout?plan=pro&channel=sdk-downstream-budget-price&context=price-freshness")]
     Unpriced {
         /// The model that was asked for.
         model: String,

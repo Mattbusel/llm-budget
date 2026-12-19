@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.8.3] - 2026-12-19
+
+- Refresh the offline price dependency and explain missing-rate errors with steps to get current rates. For budget-only cross-process contexts, explain when separately created worker caps need a shared ledger.
+
 ## [0.8.2] - 2026-11-17
 
 For projects deciding whether to depend on this crate. No API changes.
