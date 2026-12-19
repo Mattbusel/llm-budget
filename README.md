@@ -27,7 +27,7 @@ Refuses over-cap calls · caps a whole fleet · one kill switch · steps down to
 
 - **Agents with wallets need budgets.** Built so an autonomous agent can never spend money it was not given.
 
-> **llm-budget Pro:** A shared ledger that enforces one cap across every process, machine and teammate, with leases, settlement and usage reports, over HTTP and MCP. [Get llm-budget Pro](https://budget.tensorust.com)
+> **llm-budget Pro:** A shared ledger that enforces one cap across every process, machine and teammate, with leases, settlement and usage reports, over HTTP and MCP. [Get llm-budget Pro](https://budget.tensorust.com) · [Start free](https://budget.tensorust.com/api/checkout?product=budget&plan=free&channel=crate) · [Subscribe](https://budget.tensorust.com/api/checkout?product=budget&plan=pro&channel=crate)
 
 Project site: https://mattbusel.github.io/llm-budget/
 
