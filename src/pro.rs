@@ -41,7 +41,11 @@ pub const DEFAULT_URL: &str = "https://budget.tensorust.com";
 /// Environment variable read by [`Ledger::from_env`].
 pub const KEY_ENV: &str = "LLM_BUDGET_PRO_KEY";
 /// Where keys come from.
-pub const PRICING_URL: &str = "https://budget.tensorust.com/api/checkout?product=budget&plan=free&channel=crate";
+pub const PRICING_URL: &str =
+    "https://budget.tensorust.com/api/checkout?product=budget&plan=free&channel=crate&context=scope-capacity";
+/// The first paid plan for additional shared cap rules and alerts.
+pub const UPGRADE_URL: &str =
+    "https://budget.tensorust.com/api/checkout?product=budget&plan=pro&channel=crate&context=scope-capacity";
 
 /// Errors from the hosted ledger.
 #[derive(Debug, thiserror::Error)]
@@ -134,7 +138,7 @@ impl Ledger {
     /// [`ProError::Config`] when the variable is unset or not a Pro key.
     pub fn from_env() -> Result<Self, ProError> {
         let key = std::env::var(KEY_ENV).ok().filter(|k| !k.trim().is_empty()).ok_or_else(|| {
-            ProError::Config(format!("{KEY_ENV} is not set: llm-budget Pro keys come from {PRICING_URL}"))
+            ProError::Config(format!("{KEY_ENV} is not set. Local budgets cannot see concurrent worker reservations; shared ledger leases enforce a single cap across processes and return unused funds. Start free with 3 cap rules: {PRICING_URL}. Pro ($29/month, 25 cap rules): {UPGRADE_URL}"))
         })?;
         let url = std::env::var("LLM_BUDGET_PRO_URL").unwrap_or_else(|_| DEFAULT_URL.to_string());
         Self::with_url(key.trim(), &url)
@@ -188,7 +192,32 @@ impl Ledger {
     /// # Errors
     /// As [`lease`](Self::lease).
     pub fn lease_with(&self, scope: &str, usd: f64, opts: LeaseOptions) -> Result<Lease, ProError> {
+        self.lease_request(scope, usd, opts, false)
+    }
+
+    /// Reserve the full estimated cost before an independent worker makes a call.
+    /// Refuses uncapped scopes and partial grants. Round up to the ledger's micro-dollar
+    /// resolution so the reservation never falls below the requested amount.
+    pub fn reserve(&self, scope: &str, usd: f64, ttl: Option<Duration>) -> Result<Lease, ProError> {
+        if !usd.is_finite() || usd <= 0.0 || usd > 100_000.0 {
+            return Err(ProError::Config("reservation must be a positive amount up to $100,000".into()));
+        }
+        if ttl.is_some_and(|t| !(10..=86_400).contains(&t.as_secs())) {
+            return Err(ProError::Config("reservation lifetime must be 10 to 86400 seconds".into()));
+        }
+        let amount = (usd * 1_000_000.0).ceil() / 1_000_000.0;
+        let lease = self.lease_request(scope, amount, LeaseOptions { min_usd: Some(amount), ttl }, true)?;
+        if lease.granted_usd() < amount {
+            return Err(ProError::Transport("ledger returned less than the required reservation; do not spend".into()));
+        }
+        Ok(lease)
+    }
+
+    fn lease_request(&self, scope: &str, usd: f64, opts: LeaseOptions, require_cap: bool) -> Result<Lease, ProError> {
         let mut body = json!({ "scope": scope, "usd": usd });
+        if require_cap {
+            body["require_cap"] = json!(true);
+        }
         if let Some(m) = opts.min_usd {
             body["min_usd"] = json!(m);
         }
@@ -211,7 +240,45 @@ impl Ledger {
         if id.is_empty() || granted <= 0.0 {
             return Err(ProError::Transport("lease reply without a lease".into()));
         }
-        Ok(Lease { ledger: self.clone(), id, scope: scope.to_string(), granted_usd: granted })
+        Ok(Lease {
+            ledger: self.clone(),
+            id,
+            scope: scope.to_string(),
+            granted_usd: granted,
+            expires_at: v["expires"].as_str().map(str::to_string),
+        })
+    }
+
+    /// Inspect remaining shared capacity without reserving any money.
+    pub fn check(&self, scope: &str) -> Result<Value, ProError> {
+        let mut encoded = String::new();
+        use std::fmt::Write as _;
+        for b in scope.bytes() {
+            if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+                encoded.push(char::from(b));
+            } else {
+                let _ = write!(encoded, "%{b:02X}");
+            }
+        }
+        self.ok("GET", &format!("/api/budget/check?scope={encoded}"), None)
+    }
+
+    /// Settle a reservation by its ID, e.g. from a separate process or CI stage.
+    /// Keep the ID for a retry if the request fails.
+    pub fn settle_reservation(&self, id: &str, spent_usd: f64, model: Option<&str>) -> Result<Settled, ProError> {
+        if id.is_empty() || !spent_usd.is_finite() || spent_usd < 0.0 {
+            return Err(ProError::Config("settlement requires a lease ID and non-negative finite spend".into()));
+        }
+        let mut body = json!({ "lease": id, "spent_usd": spent_usd });
+        if let Some(m) = model {
+            body["model"] = json!(m);
+        }
+        let v = self.ok("POST", "/api/budget/settle", Some(&body))?;
+        Ok(Settled {
+            spent_usd: v["spent_usd"].as_f64().unwrap_or(spent_usd),
+            returned_usd: v["returned_usd"].as_f64().unwrap_or(0.0),
+            overrun_usd: v["overrun_usd"].as_f64().unwrap_or(0.0),
+        })
     }
 
     /// Books spend that had no lease (for example from a provider invoice or a
@@ -260,6 +327,7 @@ pub struct Lease {
     id: String,
     scope: String,
     granted_usd: f64,
+    expires_at: Option<String>,
 }
 
 /// The result of settling a lease.
@@ -289,6 +357,11 @@ impl Lease {
         self.granted_usd
     }
 
+    /// Lease expiry from the server, if reported.
+    pub fn expires_at(&self) -> Option<&str> {
+        self.expires_at.as_deref()
+    }
+
     /// An [`AgentBudget`] named after the scope and capped at the grant, with the
     /// crate's defaults (fail closed on unknown models and stale prices).
     ///
@@ -311,16 +384,7 @@ impl Lease {
     /// # Errors
     /// As [`settle`](Self::settle).
     pub fn settle_usd(self, spent_usd: f64, model: Option<&str>) -> Result<Settled, ProError> {
-        let mut body = json!({ "lease": self.id, "spent_usd": spent_usd.max(0.0) });
-        if let Some(m) = model {
-            body["model"] = json!(m);
-        }
-        let v = self.ledger.ok("POST", "/api/budget/settle", Some(&body))?;
-        Ok(Settled {
-            spent_usd: v["spent_usd"].as_f64().unwrap_or(spent_usd),
-            returned_usd: v["returned_usd"].as_f64().unwrap_or(0.0),
-            overrun_usd: v["overrun_usd"].as_f64().unwrap_or(0.0),
-        })
+        self.ledger.settle_reservation(&self.id, spent_usd.max(0.0), model)
     }
 }
 
@@ -396,6 +460,24 @@ mod tests {
             Err(ProError::Exhausted { binding_scope, .. }) => assert_eq!(binding_scope, "research"),
             other => panic!("expected Exhausted, got {other:?}"),
         }
+        Ok(())
+    }
+
+    #[test]
+    fn reserve_requests_full_amount_and_requires_a_shared_cap() -> Result<(), ProError> {
+        let (url, seen) = serve(vec![
+            (200, r#"{"ok":true,"lease":"ls_2","granted_usd":0.123457,"expires":"2026-12-19T12:01:00Z"}"#),
+            (200, r#"{"ok":true,"spent_usd":0.1,"returned_usd":0.023457,"overrun_usd":0}"#),
+        ]);
+        let ledger = Ledger::with_url("lbp_live_x", &url)?;
+        let lease = ledger.reserve("research/a", 0.1234561, Some(Duration::from_secs(60)))?;
+        assert_eq!(lease.granted_usd(), 0.123457);
+        assert!(lease.expires_at().is_some());
+        ledger.settle_reservation(lease.id(), 0.1, None)?;
+        let seen = seen.lock().map_err(|e| ProError::Transport(e.to_string()))?;
+        assert!(seen[0].contains(r#""require_cap":true"#));
+        assert!(seen[0].contains(r#""min_usd":0.123457"#));
+        assert!(seen[1].contains(r#""lease":"ls_2""#));
         Ok(())
     }
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.11.2] - 2026-12-19
+
+- Add strict reservations that refuse uncapped scopes and partial grants, cross-process settlement, shared ledger CLI commands, and contextual audit guidance.
+
 ## Unreleased
 
 - Docs: new project site at https://mattbusel.github.io/llm-budget/ ("Agents have loop limits. Give them spending limits."), with install box, linked proof numbers and structured data; new social preview card.

@@ -113,7 +113,7 @@ pub enum BudgetError {
     InvalidConfig(String),
 
     /// The model is not in the price table, so its cost cannot be computed.
-    #[error("No price known for model '{0}'")]
+    #[error("No price known for model '{0}'; update llm-prices or check the live catalog before reserving. Hourly refresh and price alerts: https://prices.tensorust.com/checkout?plan=pro&channel=crate-budget&context=price-freshness")]
     UnknownModel(String),
 
     /// A tokens-per-minute or requests-per-minute limit would be crossed
@@ -177,7 +177,7 @@ pub enum BudgetError {
     /// Update the price data (`cargo update -p llm-prices`, or a newer
     /// llm-budget), raise the limit, or opt out loudly with
     /// [`AgentBudgetBuilder::allow_stale_prices`](crate::AgentBudgetBuilder::allow_stale_prices).
-    #[error("Price of '{model}' was last checked {checked} ({age_days} days ago), past the {max_age_days}-day limit; update llm-prices (cargo update -p llm-prices) or opt out with allow_stale_prices()")]
+    #[error("Price of '{model}' was last checked {checked} ({age_days} days ago), past the {max_age_days}-day limit; stale rates can admit calls that exceed the cap. Update llm-prices (cargo update -p llm-prices) or use the live Pro catalog ($39/month): https://prices.tensorust.com/checkout?plan=pro&channel=crate-budget&context=price-freshness")]
     StalePrice {
         /// The model that was asked for.
         model: String,

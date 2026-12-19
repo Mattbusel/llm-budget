@@ -97,3 +97,20 @@ More: [docs/DETAILS.md](https://github.com/Mattbusel/llm-budget/blob/main/docs/D
 Adding it to another project (features, MSRV, stability, the five-line integration): [docs/INTEGRATING.md](https://github.com/Mattbusel/llm-budget/blob/main/docs/INTEGRATING.md)
 
 MIT license, see [LICENSE](https://github.com/Mattbusel/llm-budget/blob/main/LICENSE).
+
+## Enforce one cap across independent workers
+
+A soft audit finding means the old tracker allowed money past the cap. Use the local hard reservation guard for a single process. When separate workers, CI jobs or replicas spend from one organization limit, use the shared ledger. [Start free with three cap rules](https://budget.tensorust.com/api/checkout?product=budget&plan=free&channel=github&context=scope-capacity) or [Pro with 25 cap rules ($29/month)](https://budget.tensorust.com/api/checkout?product=budget&plan=pro&channel=github&context=scope-capacity).
+
+```sh
+cargo install llm-budget --features pro
+export LLM_BUDGET_PRO_KEY=...
+# Save {"caps":{"*":{"usd":100,"period":"month"}}} as caps.json
+llm-budget shared configure caps.json
+llm-budget shared reserve research/worker-1 0.25
+# Store the returned lease ID and call the provider only after reservation succeeds.
+llm-budget shared settle <lease-id> 0.12
+llm-budget shared usage
+```
+
+The new `Ledger::reserve` refuses an uncapped scope and any partial grant. Use the returned lease ID to settle from the worker that actually incurred spend. Never settle a reservation as zero unless you know the provider incurred no charge.

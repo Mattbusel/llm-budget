@@ -10,6 +10,15 @@ llm-budget audit: where would a soft limit have let money past your cap?
 
 USAGE:
     llm-budget audit <calls.jsonl | -> --cap <USD> [OPTIONS]
+    llm-budget shared configure <caps.json>
+    llm-budget shared check <scope>
+    llm-budget shared reserve <scope> <USD> [ttl-seconds]
+    llm-budget shared settle <lease-id> <spent-USD> [model]
+    llm-budget shared usage
+
+Shared commands require feature pro and LLM_BUDGET_PRO_KEY. They reserve
+against the same configured cap across independent workers. Reserve before
+calling the provider, and settle the reservation with actual spend afterward.
 
 One JSON object per line: a \"model\" and the provider's usage (OpenAI, Anthropic
 or Gemini shape, whole response or usage block). Optional \"booked_usd\" (or
@@ -44,6 +53,9 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
     if args.is_empty() || args.iter().any(|a| a == "-h" || a == "--help") {
         print!("{USAGE}");
         return Ok(ExitCode::SUCCESS);
+    }
+    if args[0] == "shared" {
+        return run_shared(&args[1..]);
     }
     if args[0] != "audit" {
         return Err(format!("unknown command {:?}", args[0]));
@@ -104,5 +116,55 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
         println!("llm-budget audit: {path}");
         print!("{report}");
     }
+    if report.soft.money_past_cap_usd > 0.0 {
+        eprintln!(
+            "Your soft tracker let at least ${:.2} through after the cap. Local reserve/settle guards protect one process. If separate workers or CI jobs share this spend limit, the shared ledger reserves against one cap before each worker runs. Start free (3 cap rules): https://budget.tensorust.com/api/checkout?product=budget&plan=free&channel=cli-audit&context=scope-capacity ; Pro (25 cap rules, $29/month): https://budget.tensorust.com/api/checkout?product=budget&plan=pro&channel=cli-audit&context=scope-capacity",
+            report.soft.money_past_cap_usd
+        );
+    }
+    if !report.unpriced.is_empty() || !report.stale.is_empty() {
+        eprintln!("Some calls could not be priced safely. Update llm-prices first; if your applications need ongoing model price refreshes instead of package updates, the hourly live catalog and change alerts are available for $39/month: https://prices.tensorust.com/checkout?plan=pro&channel=budget-audit&context=price-freshness");
+    }
     Ok(if report.leaked() { ExitCode::from(2) } else { ExitCode::SUCCESS })
+}
+
+#[cfg(not(feature = "pro"))]
+fn run_shared(_: &[String]) -> Result<ExitCode, String> {
+    Err("This command needs the shared ledger client. Install it with cargo install llm-budget --features pro. When multiple independent processes spend from one cap, the shared ledger reserves money before each call and returns unused funds. Start free (3 cap rules): https://budget.tensorust.com/api/checkout?product=budget&plan=free&channel=cli&context=scope-capacity ; Pro ($29/month, 25 cap rules): https://budget.tensorust.com/api/checkout?product=budget&plan=pro&channel=cli&context=scope-capacity".into())
+}
+
+#[cfg(feature = "pro")]
+fn run_shared(args: &[String]) -> Result<ExitCode, String> {
+    use llm_budget::pro::Ledger;
+    use serde_json::{json, Value};
+    use std::time::Duration;
+
+    let ledger = Ledger::from_env().map_err(|e| e.to_string())?;
+    let amount = |s: &str| s.parse::<f64>().map_err(|_| "enter an amount in USD".to_string());
+    let result: Value = match args {
+        [command, path] if command == "configure" => {
+            let text = std::fs::read_to_string(path).map_err(|e| format!("reading {path}: {e}"))?;
+            let config = serde_json::from_str(&text).map_err(|e| format!("invalid caps JSON: {e}"))?;
+            ledger.set_caps(&config).map_err(|e| e.to_string())?
+        }
+        [command, scope] if command == "check" => ledger.check(scope).map_err(|e| e.to_string())?,
+        [command, scope, usd, rest @ ..] if command == "reserve" && rest.len() <= 1 => {
+            let ttl = rest
+                .first()
+                .map(|s| s.parse::<u64>().map(Duration::from_secs).map_err(|_| "invalid TTL in seconds".to_string()))
+                .transpose()?;
+            let lease = ledger.reserve(scope, amount(usd)?, ttl).map_err(|e| e.to_string())?;
+            json!({"lease": lease.id(), "scope": lease.scope(), "granted_usd": lease.granted_usd(), "expires": lease.expires_at()})
+        }
+        [command, id, usd, rest @ ..] if command == "settle" && rest.len() <= 1 => {
+            let settled = ledger
+                .settle_reservation(id, amount(usd)?, rest.first().map(String::as_str))
+                .map_err(|e| e.to_string())?;
+            json!({"spent_usd": settled.spent_usd, "returned_usd": settled.returned_usd, "overrun_usd": settled.overrun_usd})
+        }
+        [command] if command == "usage" => ledger.usage().map_err(|e| e.to_string())?,
+        _ => return Err("unknown shared command or arguments".into()),
+    };
+    println!("{}", serde_json::to_string_pretty(&result).map_err(|e| e.to_string())?);
+    Ok(ExitCode::SUCCESS)
 }
